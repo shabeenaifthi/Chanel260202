@@ -1,0 +1,20 @@
+{
+  "products": [
+    {
+      "id": 1,
+      "name": "Chanel No. 5",
+      "category": "Perfume",
+      "price": 165.0,
+      "description": "The essence of femininity. A powdery floral bouquet.",
+      "imageResName": "chanel_no5"
+    },
+    {
+      "id": 2,
+      "name": "Coco Mademoiselle",
+      "category": "Perfume",
+      "price": 145.0,
+      "description": "Bold and free. A feminine oriental fragrance.",
+      "imageResName": "coco_mad"
+    }
+  ]
+}

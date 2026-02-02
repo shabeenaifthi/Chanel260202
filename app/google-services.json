@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "359776352518",
+    "project_id": "chanel-250b5",
+    "storage_bucket": "chanel-250b5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:359776352518:android:14caf1e756747f06f80687",
+        "android_client_info": {
+          "package_name": "com.example.anew"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdHnmixSMzweTZbx_f6AurqqDzMvzxk50"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

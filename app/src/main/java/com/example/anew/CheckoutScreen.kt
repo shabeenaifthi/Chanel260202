@@ -28,6 +28,7 @@ fun CheckoutScreen(
     giftOption: String,
     giftMessage: String,
     samplesOption: String,
+    selectedSamples: List<ProductItem> = emptyList(),
     onBack: () -> Unit,
     onCheckout: () -> Unit
 ) {
@@ -97,16 +98,23 @@ fun CheckoutScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                     
                     Text(text = "SAMPLES", fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (samplesOption != "Do not include sample") {
-                            Image(
-                                painter = painterResource(id = R.drawable.le), // Placeholder for sample
-                                contentDescription = null,
-                                modifier = Modifier.size(40.dp),
-                                contentScale = ContentScale.Crop
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
+                    if (selectedSamples.isNotEmpty()) {
+                        selectedSamples.forEach { sample ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = sample.imageRes),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(40.dp),
+                                    contentScale = ContentScale.Crop
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(text = sample.name, fontSize = 12.sp, color = Color.Gray)
+                            }
                         }
+                    } else {
                         Text(text = samplesOption, fontSize = 12.sp, color = Color.Gray)
                     }
 
@@ -114,7 +122,7 @@ fun CheckoutScreen(
 
                     Text(text = "WRAPPING", fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        val wrappingImg = if (wrappingOption == "THE ESSENTIAL") R.drawable.le else R.drawable.sig
+                        val wrappingImg = if (wrappingOption == "THE ESSENTIAL") R.drawable.es else R.drawable.cl
                         Image(
                             painter = painterResource(id = wrappingImg),
                             contentDescription = null,

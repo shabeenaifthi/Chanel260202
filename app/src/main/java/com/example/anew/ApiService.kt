@@ -10,18 +10,19 @@ interface ApiService {
     @GET
     suspend fun getExternalProducts(@Url url: String): ProductResponse
 
-    // Products works with relative path
+    // Explicitly using the 'api/' prefix to match Laravel routes exactly
     @GET("api/products")
     suspend fun getProducts(): ProductResponse
 
-    // FORCE Login/Register to hit the exact absolute URL
-    @POST("https://web-production-9358e.up.railway.app/api/login")
+    @POST("api/login")
     suspend fun login(@Body request: LoginRequest): LoginResponse
 
-    @POST("https://web-production-9358e.up.railway.app/api/register")
+    @POST("api/register")
     suspend fun register(@Body request: LoginRequest): LoginResponse
 
-    // Fixed: Must point to api/user to match Laravel routes/api.php
+    @POST("api/logout")
+    suspend fun logout(): LogoutResponse
+
     @GET("api/user")
     suspend fun getUser(): LaravelUser
 }

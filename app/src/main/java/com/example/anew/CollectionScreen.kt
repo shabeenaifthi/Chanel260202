@@ -1,6 +1,7 @@
 package com.example.anew
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -23,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,42 +39,69 @@ fun CollectionScreen(
     var selectedFragranceTabIndex by remember { mutableIntStateOf(0) }
     val fragranceTabs = listOf("WOMEN", "MEN")
 
-    // Categorized Fragrance Data
-    val menFragrances = listOf(
-        ProductItem("Bleu de Chanel (Parfum)", R.drawable.blue_de, 125.0, "MEN"),
-        ProductItem("Égoïste (Original)", R.drawable.peeh, 210.0, "MEN"),
-        ProductItem("Platinum Égoïste", R.drawable.peh, 160.0, "MEN"),
-        ProductItem("Bleu de Chanel (Eau de Parfum)", R.drawable.blue_de, 110.0, "MEN"),
-        ProductItem("Bleu de Chanel (Eau de Toilette)", R.drawable.blue_de, 115.0, "MEN"),
-        ProductItem("Allure Homme Sport Cologne", R.drawable.homme, 125.0, "MEN")
+    // Static Local Data
+    val localWomenFragrances = listOf(
+        ProductItem("N°5 EAU DE PARFUM", R.drawable.n_zero_five, 165.0, "WOMEN"),
+        ProductItem("COCO MADEMOISELLE", R.drawable.coco_manem, 135.0, "WOMEN"),
+        ProductItem("CHANCE EAU TENDRE", R.drawable.chance_eau_tendre, 115.0, "WOMEN"),
+        ProductItem("GABRIELLE CHANEL ESSENCE", R.drawable.gabrielle_chanel, 140.0, "WOMEN"),
+        ProductItem("CHANCE EAU FRAÎCHE", R.drawable.cefh, 115.0, "WOMEN"),
+        ProductItem("COCO NOIR", R.drawable.coco_noir, 165.0, "WOMEN"),
+        ProductItem("CRISTALLE EAU VERTE", R.drawable.cevh, 120.0, "WOMEN"),
+        ProductItem("N°19 POUDRÉ", R.drawable.pre, 145.0, "WOMEN"),
+        ProductItem("GARDÉNIA LES EXCLUSIFS", R.drawable.gardenia, 250.0, "WOMEN"),
+        ProductItem("PARIS-BIARRITZ (Les Eaux )", R.drawable.pbh, 98.0, "WOMEN")
     )
 
-    val womenFragrances = listOf(
-        ProductItem("Chance Eau Fraîche", R.drawable.cefh, 145.0, "WOMEN"),
-        ProductItem("Cristalle Eau Verte", R.drawable.cevh, 110.0, "WOMEN"),
-        ProductItem("Paris–Biarritz (Les Eaux)", R.drawable.pbh, 135.0, "WOMEN"),
-        ProductItem("Coco Mademoiselle (Eau de Parfum)", R.drawable.coco_manem, 105.0, "WOMEN"),
-        ProductItem("Chance Eau Tendre", R.drawable.chance_eau_tendre, 150.0, "WOMEN"),
-        ProductItem("Gabrielle Chanel Essence", R.drawable.gabrielle_chanel, 140.0, "WOMEN"),
-        ProductItem("Coco Noir", R.drawable.coco_noir, 125.0, "WOMEN"),
-        ProductItem("Chanel N°5 (Eau de Parfum)", R.drawable.n_zero_five, 145.0, "WOMEN"),
-        ProductItem("Coromandel (Les Exclusifs)", R.drawable.ch, 105.0, "WOMEN"),
-        ProductItem("Chance Eau Vive", R.drawable.cevh, 125.0, "WOMEN")
+    val localMenFragrances = listOf(
+        ProductItem("BLEU DE CHANEL", R.drawable.blue_de, 125.0, "MEN"),
+        ProductItem("ALLURE HOMME SPORT", R.drawable.homme, 110.0, "MEN"),
+        ProductItem("PLATINUM ÉGOÏSTE", R.drawable.peh, 105.0, "MEN"),
+        ProductItem("ÉGOÏSTE", R.drawable.peeh, 105.0, "MEN"),
+        ProductItem("POUR MONSIEUR", R.drawable.pour, 115.0, "MEN"),
+        ProductItem("ANTAEUS", R.drawable.pre, 120.0, "MEN")
     )
 
-    val skincareProducts = listOf(
-        ProductItem("SUBLIMAGE LA CRÈME", R.drawable.sig, 400.0),
-        ProductItem("HYDRA BEAUTY MICRO CRÈME", R.drawable.c_eight, 98.0),
-        ProductItem("LE LIFT CRÈME", R.drawable.sig, 165.0),
-        ProductItem("BLUE SERUM", R.drawable.le, 110.0),
-        ProductItem("LA CRÈME MAIN", R.drawable.c_eight, 55.0),
-        ProductItem("UV ESSENTIEL", R.drawable.sig, 60.0)
+    val localSkincareProducts = listOf(
+        ProductItem("SUBLIMAGE LA CREME", R.drawable.llc, 400.0),
+        ProductItem("HYDRA BEAUTY MICRO CREME", R.drawable.p_two, 98.0),
+        ProductItem("LE LIFT CREME", R.drawable.sub, 165.0),
+        ProductItem("BLUE SERUE", R.drawable.slctu, 110.0),
+        ProductItem("LA CREME MAIN", R.drawable.ss3, 55.0),
+        ProductItem("UV ESSENTIEL", R.drawable.ue, 60.0)
     )
 
-    val currentProducts = when (selectedTabIndex) {
-        0 -> trendingProducts + womenFragrances + menFragrances + skincareProducts
-        1 -> if (selectedFragranceTabIndex == 0) womenFragrances else menFragrances
-        else -> skincareProducts
+    // Fetch live data from ViewModel
+    val externalProducts = viewModel.externalProducts
+    val isLoading = viewModel.isLoadingProducts
+
+    // Convert ExternalProduct to ProductItem for unified handling
+    val convertedExternal = externalProducts.map { 
+        ProductItem(
+            name = it.name,
+            price = it.price,
+            imageUrl = it.imagePath,
+            gender = if (it.description?.contains("WOMEN", true) == true) "WOMEN" else if (it.description?.contains("MEN", true) == true) "MEN" else null
+        )
+    }
+
+    // Filtering logic combining local and external data
+    val currentProducts = remember(selectedTabIndex, selectedFragranceTabIndex, convertedExternal) {
+        when (selectedTabIndex) {
+            0 -> convertedExternal + localWomenFragrances + localMenFragrances + localSkincareProducts
+            1 -> {
+                val isWomen = selectedFragranceTabIndex == 0
+                val local = if (isWomen) localWomenFragrances else localMenFragrances
+                val external = convertedExternal.filter { 
+                    it.gender == (if (isWomen) "WOMEN" else "MEN")
+                }
+                external + local
+            }
+            else -> {
+                val external = convertedExternal.filter { it.name.contains("CREME", true) || it.name.contains("SERUM", true) }
+                external + localSkincareProducts
+            }
+        }
     }
 
     Scaffold(
@@ -94,12 +123,12 @@ fun CollectionScreen(
         ) {
             TabRow(
                 selectedTabIndex = selectedTabIndex,
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
+                containerColor = Color.White,
+                contentColor = Color.Black,
                 indicator = { tabPositions ->
                     TabRowDefaults.SecondaryIndicator(
                         Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
-                        color = MaterialTheme.colorScheme.primary
+                        color = Color.Black
                     )
                 }
             ) {
@@ -122,12 +151,12 @@ fun CollectionScreen(
             if (selectedTabIndex == 1) {
                 TabRow(
                     selectedTabIndex = selectedFragranceTabIndex,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    containerColor = Color.White.copy(alpha = 0.9f),
+                    contentColor = Color.Black,
                     indicator = { tabPositions ->
                         TabRowDefaults.SecondaryIndicator(
                             Modifier.tabIndicatorOffset(tabPositions[selectedFragranceTabIndex]),
-                            color = MaterialTheme.colorScheme.primary
+                            color = Color.Black
                         )
                     },
                     modifier = Modifier.height(48.dp)
@@ -149,27 +178,33 @@ fun CollectionScreen(
                 }
             }
 
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(top = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                itemsIndexed(currentProducts) { index, product ->
-                    val horizontalPadding = if (index % 2 == 0) {
-                        PaddingValues(start = 16.dp, end = 8.dp)
-                    } else {
-                        PaddingValues(start = 8.dp, end = 16.dp)
-                    }
-                    Box(modifier = Modifier.padding(horizontalPadding)) {
-                        CollectionProductItem(product = product, onClick = { onProductClick(product) })
-                    }
+            if (isLoading && convertedExternal.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Color.Black)
                 }
-                
-                item(span = { GridItemSpan(2) }) {
-                    Column {
-                        Spacer(modifier = Modifier.height(32.dp))
-                        BlackFooterSection()
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    contentPadding = PaddingValues(top = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    itemsIndexed(currentProducts) { index, product ->
+                        val horizontalPadding = if (index % 2 == 0) {
+                            PaddingValues(start = 16.dp, end = 8.dp)
+                        } else {
+                            PaddingValues(start = 8.dp, end = 16.dp)
+                        }
+                        Box(modifier = Modifier.padding(horizontalPadding)) {
+                            CollectionUnifiedProductItem(product = product, onClick = { onProductClick(product) })
+                        }
+                    }
+                    
+                    item(span = { GridItemSpan(2) }) {
+                        Column {
+                            Spacer(modifier = Modifier.height(32.dp))
+                            BlackFooterSection()
+                        }
                     }
                 }
             }
@@ -178,7 +213,7 @@ fun CollectionScreen(
 }
 
 @Composable
-fun CollectionProductItem(product: ProductItem, onClick: () -> Unit) {
+fun CollectionUnifiedProductItem(product: ProductItem, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -186,27 +221,41 @@ fun CollectionProductItem(product: ProductItem, onClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(contentAlignment = Alignment.TopStart) {
-            Image(
-                painter = painterResource(id = product.imageRes),
-                contentDescription = null,
-                modifier = Modifier
-                    .aspectRatio(0.8f)
-                    .fillMaxWidth(),
-                contentScale = ContentScale.Crop
-            )
+            if (product.imageUrl != null) {
+                AsyncImage(
+                    model = product.imageUrl,
+                    contentDescription = product.name,
+                    modifier = Modifier
+                        .aspectRatio(0.8f)
+                        .fillMaxWidth(),
+                    contentScale = ContentScale.Fit,
+                    placeholder = painterResource(id = R.drawable.chance_eau_tendre),
+                    error = painterResource(id = R.drawable.chance_eau_tendre)
+                )
+            } else {
+                Image(
+                    painter = painterResource(id = if (product.imageRes != 0) product.imageRes else R.drawable.chance_eau_tendre),
+                    contentDescription = product.name,
+                    modifier = Modifier
+                        .aspectRatio(0.8f)
+                        .fillMaxWidth(),
+                    contentScale = ContentScale.Crop
+                )
+            }
             
             product.gender?.let { gender ->
                 Surface(
-                    color = Color.LightGray.copy(alpha = 0.8f),
-                    shape = RoundedCornerShape(4.dp),
+                    color = Color.Black.copy(alpha = 0.7f),
+                    shape = RoundedCornerShape(0.dp),
                     modifier = Modifier.padding(8.dp)
                 ) {
                     Text(
                         text = gender,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         fontSize = 8.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.DarkGray
+                        color = Color.White,
+                        letterSpacing = 1.sp
                     )
                 }
             }
@@ -214,19 +263,73 @@ fun CollectionProductItem(product: ProductItem, onClick: () -> Unit) {
         
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = product.name,
+            text = product.name.uppercase(),
             fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
+            letterSpacing = 1.sp,
             lineHeight = 16.sp,
             modifier = Modifier.height(32.dp),
-            color = MaterialTheme.colorScheme.onBackground
+            color = Color.Black
         )
         Text(
             text = "$${"%.2f".format(product.price)}",
             fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
+            fontWeight = FontWeight.Light,
+            color = Color.Gray
         )
     }
+}
+
+@Composable
+fun BlackFooterSection() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.Black)
+            .padding(40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "CHANEL",
+            color = Color.White,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 4.sp
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Text(
+            text = "EXPLORE CHANEL.COM",
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Light,
+            letterSpacing = 2.sp
+        )
+        Spacer(modifier = Modifier.height(40.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            FooterLinkItem("Fashion")
+            FooterLinkItem("Fragrance")
+            FooterLinkItem("Makeup")
+        }
+        Spacer(modifier = Modifier.height(60.dp))
+        Text(
+            text = "© CHANEL 2024",
+            color = Color.DarkGray,
+            fontSize = 10.sp
+        )
+    }
+}
+
+@Composable
+fun FooterLinkItem(text: String) {
+    Text(
+        text = text.uppercase(),
+        color = Color.LightGray,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.sp
+    )
 }

@@ -33,7 +33,7 @@ fun CartScreen(
     cartItems: Map<ProductItem, Int>,
     onBack: () -> Unit,
     onUpdateQuantity: (ProductItem, Int) -> Unit,
-    onCheckout: (Pair<String, Double>, String, String, String, String) -> Unit,
+    onCheckout: (Pair<String, Double>, String, String, String, String, List<ProductItem>) -> Unit,
     onWishlistClick: () -> Unit,
     onAddToWishlist: (ProductItem) -> Unit
 ) {
@@ -168,7 +168,7 @@ fun CartScreen(
                             } else {
                                 "Selected: ${selectedSamples.joinToString { it.name }}"
                             }
-                            onCheckout(selectedMethod, selectedWrapping, selectedGiftOption, giftMessage, samplesText)
+                            onCheckout(selectedMethod, selectedWrapping, selectedGiftOption, giftMessage, samplesText, selectedSamples.toList())
                         },
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RectangleShape,
@@ -373,7 +373,7 @@ fun WrappingOptionsSection(selected: String, onSelect: (String) -> Unit) {
         WrappingOptionItem(
             title = "THE ESSENTIAL",
             description = "An organic cotton pouch placed directly in a shipping box. This option is not available for Click & Collect.",
-            imageRes = R.drawable.le,
+            imageRes = R.drawable.es,
             isSelected = selected == "THE ESSENTIAL",
             onClick = { onSelect("THE ESSENTIAL") }
         )
@@ -383,7 +383,7 @@ fun WrappingOptionsSection(selected: String, onSelect: (String) -> Unit) {
         WrappingOptionItem(
             title = "THE CLASSIC",
             description = "Presented in a signature black-and-white box or bag.",
-            imageRes = R.drawable.sig,
+            imageRes = R.drawable.cl,
             isSelected = selected == "THE CLASSIC",
             onClick = { onSelect("THE CLASSIC") }
         )

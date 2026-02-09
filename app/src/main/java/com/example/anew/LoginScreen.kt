@@ -1,5 +1,6 @@
 package com.example.anew
 
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,7 +17,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -104,13 +104,28 @@ fun LoginScreen(onBack: () -> Unit) {
                                     onSignIn = { email, pass ->
                                         scope.launch {
                                             isLoading = true
-                                            val result = authService.signIn(email, pass)
+                                            Log.i("LoginScreen", "🔥 Attempting Firebase Login...")
+                                            // 1. Attempt Firebase Login
+                                            val result = authService.signInWithFirebase(email, pass)
+                                            
                                             result.onSuccess { user ->
+                                                Log.i("LoginScreen", "✅ Firebase Login Success: ${user.displayName}")
                                                 welcomeName = user.displayName ?: user.email.substringBefore("@")
                                                 isLoading = false
                                             }.onFailure { error ->
-                                                isLoading = false
-                                                Toast.makeText(context, "Sign In Failed: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
+                                                Log.w("LoginScreen", "⚠️ Firebase Login Failed: ${error.message}. Trying Laravel fallback...")
+                                                
+                                                // 2. Fallback to Laravel Login
+                                                val laravelResult = authService.signIn(email, pass)
+                                                laravelResult.onSuccess { user ->
+                                                    Log.i("LoginScreen", "✅ Laravel Fallback Success")
+                                                    welcomeName = user.displayName
+                                                    isLoading = false
+                                                }.onFailure { lError ->
+                                                    Log.e("LoginScreen", "❌ All Login Methods Failed: ${lError.message}")
+                                                    isLoading = false
+                                                    Toast.makeText(context, "Login Failed: ${lError.localizedMessage}", Toast.LENGTH_LONG).show()
+                                                }
                                             }
                                         }
                                     },
@@ -121,6 +136,7 @@ fun LoginScreen(onBack: () -> Unit) {
                                     onRegister = { email, pass, name ->
                                         scope.launch {
                                             isLoading = true
+                                            // Registering via Laravel
                                             val result = authService.signUp(email, pass, name)
                                             result.onSuccess { 
                                                 welcomeName = name
@@ -148,9 +164,7 @@ fun LoginScreen(onBack: () -> Unit) {
                 onDismiss = { showForgotPasswordDialog = false },
                 onReset = { email ->
                     scope.launch {
-                        isLoading = true
                         Toast.makeText(context, "Reset functionality currently local only", Toast.LENGTH_SHORT).show()
-                        isLoading = false
                         showForgotPasswordDialog = false
                     }
                 }
@@ -232,6 +246,8 @@ fun WelcomeView(name: String, onStartShopping: () -> Unit, modifier: Modifier) {
 fun SignInSection(onSignIn: (String, String) -> Unit, onForgotPassword: () -> Unit) {
     var email by remember { mutableStateOf("shabeenaifthi@gmail.com") }
     var password by remember { mutableStateOf("12345678") }
+    var emailError by remember { mutableStateOf<String?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -244,18 +260,36 @@ fun SignInSection(onSignIn: (String, String) -> Unit, onForgotPassword: () -> Un
 
         OutlinedTextField(
             value = email,
-            onValueChange = { email = it },
+            onValueChange = { 
+                email = it
+                if (it.isNotEmpty()) emailError = null
+            },
             label = { Text("Email address") },
             modifier = Modifier.fillMaxWidth(),
-            shape = RectangleShape
+            shape = RectangleShape,
+            isError = emailError != null,
+            supportingText = {
+                if (emailError != null) {
+                    Text(text = emailError!!, color = MaterialTheme.colorScheme.error)
+                }
+            }
         )
         Spacer(modifier = Modifier.height(16.dp))
         OutlinedTextField(
             value = password,
-            onValueChange = { password = it },
+            onValueChange = { 
+                password = it
+                if (it.isNotEmpty()) passwordError = null
+            },
             label = { Text("Password") },
             modifier = Modifier.fillMaxWidth(),
-            shape = RectangleShape
+            shape = RectangleShape,
+            isError = passwordError != null,
+            supportingText = {
+                if (passwordError != null) {
+                    Text(text = passwordError!!, color = MaterialTheme.colorScheme.error)
+                }
+            }
         )
         
         Text(
@@ -269,7 +303,18 @@ fun SignInSection(onSignIn: (String, String) -> Unit, onForgotPassword: () -> Un
         )
 
         Button(
-            onClick = { if (email.isNotEmpty() && password.isNotEmpty()) onSignIn(email, password) },
+            onClick = { 
+                var hasError = false
+                if (email.isEmpty()) {
+                    emailError = "Field can't be empty"
+                    hasError = true
+                }
+                if (password.isEmpty()) {
+                    passwordError = "Field can't be empty"
+                    hasError = true
+                }
+                if (!hasError) onSignIn(email, password) 
+            },
             modifier = Modifier.fillMaxWidth().height(50.dp),
             shape = RectangleShape,
             colors = ButtonDefaults.buttonColors(containerColor = Color.Black)
@@ -286,14 +331,27 @@ fun RegisterSection(onRegister: (String, String, String) -> Unit) {
     var lastName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    
+    var firstNameError by remember { mutableStateOf<String?>(null) }
+    var emailError by remember { mutableStateOf<String?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = firstName,
-            onValueChange = { firstName = it },
+            onValueChange = { 
+                firstName = it
+                if (it.isNotEmpty()) firstNameError = null
+            },
             label = { Text("First Name") },
             modifier = Modifier.fillMaxWidth(),
-            shape = RectangleShape
+            shape = RectangleShape,
+            isError = firstNameError != null,
+            supportingText = {
+                if (firstNameError != null) {
+                    Text(text = firstNameError!!, color = MaterialTheme.colorScheme.error)
+                }
+            }
         )
         Spacer(modifier = Modifier.height(16.dp))
         OutlinedTextField(
@@ -306,24 +364,64 @@ fun RegisterSection(onRegister: (String, String, String) -> Unit) {
         Spacer(modifier = Modifier.height(16.dp))
         OutlinedTextField(
             value = email,
-            onValueChange = { email = it },
+            onValueChange = { 
+                email = it
+                if (it.isNotEmpty()) emailError = null
+            },
             label = { Text("Email address") },
             modifier = Modifier.fillMaxWidth(),
-            shape = RectangleShape
+            shape = RectangleShape,
+            isError = emailError != null,
+            supportingText = {
+                if (emailError != null) {
+                    Text(text = emailError!!, color = MaterialTheme.colorScheme.error)
+                }
+            }
         )
         Spacer(modifier = Modifier.height(16.dp))
         OutlinedTextField(
             value = password,
-            onValueChange = { password = it },
+            onValueChange = { 
+                password = it
+                if (it.isNotEmpty()) passwordError = null
+            },
             label = { Text("Password") },
             modifier = Modifier.fillMaxWidth(),
-            shape = RectangleShape
+            shape = RectangleShape,
+            isError = passwordError != null,
+            supportingText = {
+                if (passwordError != null) {
+                    Text(text = passwordError!!, color = MaterialTheme.colorScheme.error)
+                }
+            }
         )
         Spacer(modifier = Modifier.height(32.dp))
 
         Button(
             onClick = {
-                if (firstName.isNotEmpty() && email.isNotEmpty() && password.isNotEmpty()) {
+                var hasError = false
+                if (firstName.isEmpty()) {
+                    firstNameError = "Field can't be empty"
+                    hasError = true
+                }
+                
+                if (email.isEmpty()) {
+                    emailError = "Field can't be empty"
+                    hasError = true
+                } else if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                    emailError = "Invalid email format"
+                    hasError = true
+                }
+                
+                if (password.isEmpty()) {
+                    passwordError = "Field can't be empty"
+                    hasError = true
+                } else if (password.length < 6) {
+                    passwordError = "Password must be at least 6 characters"
+                    hasError = true
+                }
+                
+                if (!hasError) {
                     onRegister(email, password, "$firstName $lastName")
                 }
             },

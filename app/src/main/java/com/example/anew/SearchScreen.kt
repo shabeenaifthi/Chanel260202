@@ -19,56 +19,28 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     onProductClick: (ProductItem) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    viewModel: ChanelViewModel = viewModel()
 ) {
     var searchQuery by remember { mutableStateOf("") }
     
-    // Combine all products from trending, fragrance, and skincare for searching
-    val allSearchableProducts = remember {
-        val menFragrances = listOf(
-            ProductItem("Bleu de Chanel (Parfum)", R.drawable.blue_de, 125.0, "MEN"),
-            ProductItem("Égoïste (Original)", R.drawable.peeh, 210.0, "MEN"),
-            ProductItem("Platinum Égoïste", R.drawable.peh, 160.0, "MEN"),
-            ProductItem("Bleu de Chanel (Eau de Parfum)", R.drawable.blue_de, 110.0, "MEN"),
-            ProductItem("Bleu de Chanel (Eau de Toilette)", R.drawable.blue_de, 115.0, "MEN"),
-            ProductItem("Allure Homme Sport Cologne", R.drawable.homme, 125.0, "MEN")
-        )
+    // Live data from backend
+    val externalProducts = viewModel.externalProducts
+    val isLoading = viewModel.isLoadingProducts
 
-        val womenFragrances = listOf(
-            ProductItem("Chance Eau Fraîche", R.drawable.cefh, 145.0, "WOMEN"),
-            ProductItem("Cristalle Eau Verte", R.drawable.cevh, 110.0, "WOMEN"),
-            ProductItem("Paris–Biarritz (Les Eaux)", R.drawable.pbh, 135.0, "WOMEN"),
-            ProductItem("Coco Mademoiselle (Eau de Parfum)", R.drawable.coco_manem, 105.0, "WOMEN"),
-            ProductItem("Chance Eau Tendre", R.drawable.chance_eau_tendre, 150.0, "WOMEN"),
-            ProductItem("Gabrielle Chanel Essence", R.drawable.gabrielle_chanel, 140.0, "WOMEN"),
-            ProductItem("Coco Noir", R.drawable.coco_noir, 125.0, "WOMEN"),
-            ProductItem("Chanel N°5 (Eau de Parfum)", R.drawable.n_zero_five, 145.0, "WOMEN"),
-            ProductItem("Coromandel (Les Exclusifs)", R.drawable.ch, 105.0, "WOMEN"),
-            ProductItem("Chance Eau Vive", R.drawable.cevh, 125.0, "WOMEN")
-        )
-
-        val skincareProducts = listOf(
-            ProductItem("SUBLIMAGE LA CRÈME", R.drawable.sig, 400.0),
-            ProductItem("HYDRA BEAUTY MICRO CRÈME", R.drawable.c_eight, 98.0),
-            ProductItem("LE LIFT CRÈME", R.drawable.sig, 165.0),
-            ProductItem("BLUE SERUM", R.drawable.le, 110.0),
-            ProductItem("LA CRÈME MAIN", R.drawable.c_eight, 55.0),
-            ProductItem("UV ESSENTIEL", R.drawable.sig, 60.0)
-        )
-        
-        trendingProducts + menFragrances + womenFragrances + skincareProducts
-    }
-
-    val filteredProducts = remember(searchQuery) {
+    // Filtered results based on live data
+    val filteredProducts = remember(searchQuery, externalProducts) {
         if (searchQuery.isBlank()) {
             emptyList()
         } else {
-            allSearchableProducts.filter { it.name.contains(searchQuery, ignoreCase = true) }
+            externalProducts.filter { it.name.contains(searchQuery, ignoreCase = true) }
         }
     }
 
@@ -79,7 +51,7 @@ fun SearchScreen(
                     TextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("SEARCH", letterSpacing = 2.sp) },
+                        placeholder = { Text("SEARCH LIVE COLLECTION", letterSpacing = 2.sp) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         colors = TextFieldDefaults.colors(
@@ -112,14 +84,24 @@ fun SearchScreen(
                 .padding(innerPadding)
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            if (searchQuery.isNotEmpty() && filteredProducts.isEmpty()) {
+            if (isLoading) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Color.Black)
+                }
+            } else if (searchQuery.isNotEmpty() && filteredProducts.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("No products found for \"$searchQuery\"", color = Color.Gray)
                 }
             } else {
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                     items(filteredProducts) { product ->
-                        SearchProductItem(product = product, onClick = { onProductClick(product) })
+                        SearchExternalProductItem(
+                            product = product, 
+                            onClick = { 
+                                // Convert to ProductItem for navigation/details
+                                onProductClick(ProductItem(product.name, R.drawable.chance_eau_tendre, product.price)) 
+                            }
+                        )
                         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
                     }
                 }
@@ -129,7 +111,7 @@ fun SearchScreen(
 }
 
 @Composable
-fun SearchProductItem(product: ProductItem, onClick: () -> Unit) {
+fun SearchExternalProductItem(product: ExternalProduct, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -137,16 +119,18 @@ fun SearchProductItem(product: ProductItem, onClick: () -> Unit) {
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Image(
-            painter = painterResource(id = product.imageRes),
-            contentDescription = null,
+        AsyncImage(
+            model = product.imagePath,
+            contentDescription = product.name,
             modifier = Modifier.size(60.dp),
-            contentScale = ContentScale.Crop
+            contentScale = ContentScale.Fit,
+            placeholder = painterResource(id = R.drawable.chance_eau_tendre),
+            error = painterResource(id = R.drawable.chance_eau_tendre)
         )
         Spacer(modifier = Modifier.width(16.dp))
         Column {
             Text(
-                text = product.name,
+                text = product.name.uppercase(),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,

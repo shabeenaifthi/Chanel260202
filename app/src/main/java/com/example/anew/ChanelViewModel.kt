@@ -13,16 +13,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
 
 class ChanelViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val TAG = "ChanelDemo"
-    // ROOT domain to avoid merging conflicts
-    private val BASE_URL = "https://web-production-9358e.up.railway.app/"
+    private val TAG = "ChanelViewModel"
+    
+    // Use the singleton ApiClient instead of creating a new one with wrong BASE_URL
+    private val apiService = ApiClient.apiService
 
     private val _cartItems = MutableStateFlow<Map<ProductItem, Int>>(emptyMap())
     private val _wishlistItems = MutableStateFlow<List<ProductItem>>(emptyList())
@@ -37,32 +34,6 @@ class ChanelViewModel(application: Application) : AndroidViewModel(application) 
     var isLoadingProducts by mutableStateOf(false)
         private set
 
-    private val loggingInterceptor = HttpLoggingInterceptor().apply {
-        level = HttpLoggingInterceptor.Level.BODY
-    }
-
-    private val okHttpClient = OkHttpClient.Builder()
-        .addInterceptor(loggingInterceptor)
-        .addInterceptor { chain ->
-            val requestBuilder = chain.request().newBuilder()
-                .addHeader("Accept", "application/json") // MANDATORY for Sanctum
-                .addHeader("X-Requested-With", "XMLHttpRequest") // Tells Laravel this is an API call
-            
-            TokenManager.getToken()?.let { token ->
-                requestBuilder.addHeader("Authorization", "Bearer $token")
-            }
-            
-            chain.proceed(requestBuilder.build())
-        }
-        .build()
-
-    private val apiService = Retrofit.Builder()
-        .baseUrl(BASE_URL)
-        .client(okHttpClient)
-        .addConverterFactory(GsonConverterFactory.create())
-        .build()
-        .create(ApiService::class.java)
-
     private val database = AppDatabase.getDatabase(application)
 
     init {
@@ -75,14 +46,14 @@ class ChanelViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             isLoadingProducts = true
             try {
-                // Call using absolute relative path
+                // This now hits correctly: BASE_URL + "products" -> .../api/products
                 val response = apiService.getProducts()
                 if (response.success) {
                     externalProducts = response.data
                     updateLocalDatabase(externalProducts)
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "BACKEND: Error fetching products: ${e.message}")
+                Log.e(TAG, "❌ [FETCH] Error fetching products: ${e.message}")
                 fetchGithubFallback()
             } finally {
                 isLoadingProducts = false
@@ -98,7 +69,7 @@ class ChanelViewModel(application: Application) : AndroidViewModel(application) 
                 externalProducts = response.data
             }
         } catch (e: Exception) {
-            Log.e(TAG, "GITHUB: Error fetching products: ${e.message}")
+            Log.e(TAG, "❌ [GITHUB] Fallback failed: ${e.message}")
             loadFromLocalStorage()
         }
     }
@@ -108,7 +79,7 @@ class ChanelViewModel(application: Application) : AndroidViewModel(application) 
             database.productDao().clearAll()
             database.productDao().insertProducts(products)
         } catch (e: Exception) {
-            Log.e(TAG, "DATABASE: Error updating local database: ${e.message}")
+            Log.e(TAG, "❌ [DB] Update error: ${e.message}")
         }
     }
 
@@ -121,7 +92,7 @@ class ChanelViewModel(application: Application) : AndroidViewModel(application) 
                 loadOfflineData()
             }
         } catch (e: Exception) {
-            Log.e(TAG, "DATABASE: Error loading from local storage: ${e.message}")
+            Log.e(TAG, "❌ [DB] Load error: ${e.message}")
             loadOfflineData()
         }
     }
@@ -135,7 +106,7 @@ class ChanelViewModel(application: Application) : AndroidViewModel(application) 
                 externalProducts = response.data
             }
         } catch (e: Exception) {
-            Log.e(TAG, "ASSETS: Error loading offline data: ${e.message}")
+            Log.e(TAG, "❌ [ASSETS] Load error: ${e.message}")
         }
     }
 

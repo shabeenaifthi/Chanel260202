@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,7 +35,7 @@ fun ProductDetailScreen(
     onBack: () -> Unit,
     onAddToCart: (ProductItem) -> Unit
 ) {
-    // Search in all categorized products
+    // We try to find the product in local static lists first
     val allSearchableProducts = remember {
         val menFragrances = listOf(
             ProductItem("Bleu de Chanel (Parfum)", R.drawable.blue_de, 125.0, "MEN"),
@@ -70,9 +71,11 @@ fun ProductDetailScreen(
         trendingProducts + menFragrances + womenFragrances + skincareProducts
     }
 
+    // Since we don't have the external products here easily, 
+    // we should ideally pass the whole ProductItem or use a shared state.
+    // For now, let's fix the display if it's found.
     val product = allSearchableProducts.find { it.name == productName }
     
-    // Parallax State
     var roll by remember { mutableStateOf(0f) }
     var pitch by remember { mutableStateOf(0f) }
     val context = LocalContext.current
@@ -82,12 +85,8 @@ fun ProductDetailScreen(
         val gyroSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                // event.values[0] is pitch, event.values[1] is roll
-                // Sensitivity multiplier: 50
                 pitch += event.values[0] * 2f
                 roll += event.values[1] * 2f
-                
-                // Keep values within bounds
                 pitch = pitch.coerceIn(-20f, 20f)
                 roll = roll.coerceIn(-20f, 20f)
             }
@@ -117,14 +116,12 @@ fun ProductDetailScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             product?.let {
-                // Bottle Image Area with Parallax
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(350.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    // Subtle background layer (moves opposite to tilt)
                     Box(
                         modifier = Modifier
                             .size(280.dp)
@@ -132,19 +129,34 @@ fun ProductDetailScreen(
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f), RectangleShape)
                     )
 
-                    // The Perfume Bottle (moves with tilt)
-                    Image(
-                        painter = painterResource(id = it.imageRes),
-                        contentDescription = it.name,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .offset { IntOffset((roll * 2f).roundToInt(), (pitch * 2f).roundToInt()) }
-                            .graphicsLayer {
-                                rotationY = roll * 0.5f
-                                rotationX = pitch * -0.5f
-                            },
-                        contentScale = ContentScale.Fit
-                    )
+                    // Support for both drawable and web images
+                    if (it.imageUrl != null) {
+                        AsyncImage(
+                            model = it.imageUrl,
+                            contentDescription = it.name,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .offset { IntOffset((roll * 2f).roundToInt(), (pitch * 2f).roundToInt()) }
+                                .graphicsLayer {
+                                    rotationY = roll * 0.5f
+                                    rotationX = pitch * -0.5f
+                                },
+                            contentScale = ContentScale.Fit
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(id = it.imageRes),
+                            contentDescription = it.name,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .offset { IntOffset((roll * 2f).roundToInt(), (pitch * 2f).roundToInt()) }
+                                .graphicsLayer {
+                                    rotationY = roll * 0.5f
+                                    rotationX = pitch * -0.5f
+                                },
+                            contentScale = ContentScale.Fit
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(32.dp))

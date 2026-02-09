@@ -4,10 +4,11 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.launch
 import java.io.File
@@ -57,23 +57,25 @@ val AccentRed = Color(0xFFD32F2F)
 @Composable
 fun ProfileScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    
-    // REQUIREMENT: Connect to backend for profile 
-    // USES: Centralized ApiClient configured with Laravel API
-    val authService = remember { AuthService(ApiClient.apiService) }
     val scope = rememberCoroutineScope()
     
+    // Connect to backend for profile using AuthService
+    val authService = remember { AuthService(ApiClient.apiService) }
+    val currentUser = authService.getCurrentUser()
+
     var profileImageUri by remember { mutableStateOf<Uri?>(null) }
     var showDialog by remember { mutableStateOf(false) }
     var tempUri by remember { mutableStateOf<Uri?>(null) }
     var isEditing by remember { mutableStateOf(false) }
     var showChangePasswordDialog by remember { mutableStateOf(false) }
+    
+    // Logout State
+    var isLoggingOut by remember { mutableStateOf(false) }
 
     // State for user info
-    val currentUser = authService.getCurrentUser()
-    var name by remember { mutableStateOf(currentUser?.displayName ?: "Shabeena") }
-    var email by remember { mutableStateOf(currentUser?.email ?: "shabeena@gmail.com") }
-    var location by remember { mutableStateOf("Sri Lanka") }
+    var name by remember { mutableStateOf(currentUser?.displayName ?: "Guest") }
+    var email by remember { mutableStateOf(currentUser?.email ?: "") }
+    var location by remember { mutableStateOf("Not specified") }
 
     // Launcher for Gallery
     val galleryLauncher = rememberLauncherForActivityResult(
@@ -102,7 +104,7 @@ fun ProfileScreen(onBack: () -> Unit) {
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
-                    title = { Text("Edit Profile", color = DeepBrownText, fontWeight = FontWeight.SemiBold) },
+                    title = { Text("Profile Settings", color = DeepBrownText, fontWeight = FontWeight.SemiBold) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = DeepBrownText)
@@ -192,12 +194,15 @@ fun ProfileScreen(onBack: () -> Unit) {
                     Button(
                         onClick = { 
                             if (isEditing) {
+                                // Persist changes to local state in AuthService
+                                authService.updateLocalProfile(name, email)
                                 isEditing = false
-                                Toast.makeText(context, "Changes Saved", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Profile Updated", Toast.LENGTH_SHORT).show()
                             } else {
                                 isEditing = true
                             }
                         },
+                        enabled = !isLoggingOut,
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = DeepBrownText)
@@ -218,16 +223,34 @@ fun ProfileScreen(onBack: () -> Unit) {
                     Spacer(modifier = Modifier.height(16.dp))
 
                     OutlinedButton(
-                        onClick = { authService.signOut(); onBack() },
+                        onClick = { 
+                            scope.launch {
+                                isLoggingOut = true
+                                Log.i("ProfileScreen", "👋 Initiating backend logout...")
+                                val result = authService.signOut()
+                                isLoggingOut = false
+                                if (result.isSuccess) {
+                                    Toast.makeText(context, "Logged out successfully", Toast.LENGTH_SHORT).show()
+                                    onBack()
+                                } else {
+                                    Toast.makeText(context, "Logout failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        },
+                        enabled = !isLoggingOut,
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                         shape = RoundedCornerShape(16.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, AccentRed),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentRed)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.AutoMirrored.Filled.ExitToApp, null, modifier = Modifier.size(18.dp))
+                            if (isLoggingOut) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = AccentRed, strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.AutoMirrored.Filled.ExitToApp, null, modifier = Modifier.size(18.dp))
+                            }
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Log Out", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                            Text(if (isLoggingOut) "Logging out..." else "Log Out", fontSize = 16.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                     Spacer(modifier = Modifier.height(40.dp))
